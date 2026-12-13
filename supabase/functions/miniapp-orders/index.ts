@@ -34,32 +34,58 @@ const admin = createClient(supabaseUrl, serviceKey, {
 
 type ZaloMe = { id?: string; name?: string; error?: number; message?: string };
 
-async function verifyZaloUser(accessToken: string): Promise<{ id: string; name: string } | null> {
+type ZaloResult<T> = { ok: true; value: T } | { ok: false; code: string };
+
+/** Ghi log lỗi Zalo (chỉ mã + thông báo, không bao giờ log token hay số điện thoại). */
+function logZalo(step: string, code: string) {
+  console.error(JSON.stringify({ fn: "miniapp-orders", step, zalo_error: code }));
+}
+
+async function fetchMe(accessToken: string, fields: string): Promise<ZaloResult<{ id: string; name: string }>> {
   try {
-    const res = await fetch("https://graph.zalo.me/v2.0/me?fields=id,name", {
+    const res = await fetch(`https://graph.zalo.me/v2.0/me?fields=${fields}`, {
       headers: { access_token: accessToken },
     });
-    const me = (await res.json()) as ZaloMe;
-    if (!res.ok || (me.error && me.error !== 0) || !me.id) return null;
-    return { id: String(me.id), name: me.name ?? "" };
-  } catch {
-    return null;
+    const me = (await res.json().catch(() => ({}))) as ZaloMe;
+    if (res.ok && (!me.error || me.error === 0) && me.id) return { ok: true, value: { id: String(me.id), name: me.name ?? "" } };
+    return { ok: false, code: `${me.error ?? res.status}${me.message ? ` ${me.message}` : ""}` };
+  } catch (err) {
+    return { ok: false, code: `network ${err instanceof Error ? err.message : ""}`.trim() };
   }
 }
 
+/**
+ * Xác minh access token với Zalo. Token mặc định (khách chưa cho phép tên/ảnh) có thể không
+ * đọc được "name", nên nếu lần đầu lỗi thì thử lại chỉ với "id".
+ */
+async function verifyZaloUser(accessToken: string): Promise<ZaloResult<{ id: string; name: string }>> {
+  const first = await fetchMe(accessToken, "id,name");
+  if (first.ok) return first;
+  const second = await fetchMe(accessToken, "id");
+  if (second.ok) return second;
+  logZalo("verify", `${first.code} | ${second.code}`);
+  return second;
+}
+
 /** Đổi token số điện thoại (dùng 1 lần, hết hạn sau 2 phút) thành số thật. */
-async function decodePhone(accessToken: string, phoneToken: string): Promise<string | null> {
-  if (!zaloSecret) return null;
+async function decodePhone(accessToken: string, phoneToken: string): Promise<ZaloResult<string>> {
+  if (!zaloSecret) return { ok: false, code: "no_secret" };
   try {
     const res = await fetch("https://graph.zalo.me/v2.0/me/info", {
       headers: { access_token: accessToken, code: phoneToken, secret_key: zaloSecret },
     });
-    const body = (await res.json()) as { data?: { number?: string }; error?: number };
+    const body = (await res.json().catch(() => ({}))) as { data?: { number?: string }; error?: number; message?: string };
     const raw = body.data?.number?.replace(/\D/g, "") ?? "";
-    if (!raw) return null;
-    return raw.startsWith("84") ? `0${raw.slice(2)}` : raw;
-  } catch {
-    return null;
+    if (!raw) {
+      const code = `${body.error ?? res.status}${body.message ? ` ${body.message}` : ""}`;
+      logZalo("phone", code);
+      return { ok: false, code };
+    }
+    return { ok: true, value: raw.startsWith("84") ? `0${raw.slice(2)}` : raw };
+  } catch (err) {
+    const code = `network ${err instanceof Error ? err.message : ""}`.trim();
+    logZalo("phone", code);
+    return { ok: false, code };
   }
 }
 
@@ -93,8 +119,9 @@ Deno.serve(async (req) => {
   const accessToken = str(body.accessToken, 2048);
   if (!accessToken) return fail("Vui lòng mở S HOUSE trong ứng dụng Zalo.", 401);
 
-  const user = await verifyZaloUser(accessToken);
-  if (!user) return fail("Phiên Zalo đã hết hạn. Vui lòng mở lại mini app.", 401);
+  const verified = await verifyZaloUser(accessToken);
+  if (!verified.ok) return fail(`Phiên Zalo đã hết hạn (mã ${verified.code.split(" ")[0]}). Vui lòng đóng và mở lại mini app.`, 401);
+  const user = verified.value;
 
   if (body.action === "list") {
     const { data, error } = await admin.rpc("miniapp_list_orders", { p_zalo_user_id: user.id });
@@ -121,9 +148,14 @@ Deno.serve(async (req) => {
     }
     const phoneToken = str(body.phoneToken, 2048);
     if (!phoneToken) return fail("Cần cho phép chia sẻ số điện thoại Zalo để đặt hàng.");
-    const phone = await decodePhone(accessToken, phoneToken);
-    if (!phone || !/^0\d{9}$/.test(phone)) {
-      return fail("Chưa lấy được số điện thoại từ Zalo. Vui lòng bấm Đặt hàng lần nữa.");
+    const decoded = await decodePhone(accessToken, phoneToken);
+    if (!decoded.ok) {
+      return fail(`Chưa lấy được số điện thoại từ Zalo (mã ${decoded.code.split(" ")[0]}). Vui lòng bấm Đặt hàng lần nữa.`);
+    }
+    const phone = decoded.value;
+    if (!/^0\d{9}$/.test(phone)) {
+      logZalo("phone", "invalid_format");
+      return fail("Số điện thoại Zalo không đúng định dạng Việt Nam. Vui lòng nhắn shop qua Zalo để đặt hàng.");
     }
     const phoneVerified = true;
 
