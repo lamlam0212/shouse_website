@@ -89,8 +89,8 @@ async function verifyZaloUser(accessToken: string): Promise<ZaloResult<{ id: str
     codes.push(`${fields}${p ? "+proof" : ""}: ${last.code}`);
   }
   logZalo("verify", codes.join(" | "));
-  // Tạm thời (giai đoạn test): trả chi tiết để chẩn đoán. Chỉ chứa mã/thông báo lỗi của Zalo, không có token.
-  return { ok: false, code: `${last.code.split(" ")[0]} [${codes.join(" | ")}; region=${Deno.env.get("SB_REGION") ?? "?"}]` };
+  // Chi tiết đã ghi vào log; khách chỉ thấy mã lỗi ngắn của Zalo.
+  return { ok: false, code: last.code.split(" ")[0] };
 }
 
 /** Đổi token số điện thoại (dùng 1 lần, hết hạn sau 2 phút) thành số thật. */
