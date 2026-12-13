@@ -103,6 +103,111 @@ export type Database = {
         }
         Relationships: []
       }
+      order_items: {
+        Row: {
+          id: string
+          line_total: number | null
+          order_id: string
+          product_code: string
+          product_id: string | null
+          product_name: string
+          quantity: number
+          unit_price: number
+        }
+        Insert: {
+          id?: string
+          line_total?: number | null
+          order_id: string
+          product_code: string
+          product_id?: string | null
+          product_name: string
+          quantity: number
+          unit_price: number
+        }
+        Update: {
+          id?: string
+          line_total?: number | null
+          order_id?: string
+          product_code?: string
+          product_id?: string | null
+          product_name?: string
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          admin_note: string
+          code: string
+          created_at: string
+          customer_name: string
+          customer_phone: string
+          id: string
+          note: string
+          phone_verified: boolean
+          shipping_address: string
+          source: string
+          status: Database["public"]["Enums"]["order_status"]
+          subtotal: number
+          updated_at: string
+          updated_by: string | null
+          zalo_name: string | null
+          zalo_user_id: string | null
+        }
+        Insert: {
+          admin_note?: string
+          code: string
+          created_at?: string
+          customer_name: string
+          customer_phone: string
+          id?: string
+          note?: string
+          phone_verified?: boolean
+          shipping_address: string
+          source?: string
+          status?: Database["public"]["Enums"]["order_status"]
+          subtotal: number
+          updated_at?: string
+          updated_by?: string | null
+          zalo_name?: string | null
+          zalo_user_id?: string | null
+        }
+        Update: {
+          admin_note?: string
+          code?: string
+          created_at?: string
+          customer_name?: string
+          customer_phone?: string
+          id?: string
+          note?: string
+          phone_verified?: boolean
+          shipping_address?: string
+          source?: string
+          status?: Database["public"]["Enums"]["order_status"]
+          subtotal?: number
+          updated_at?: string
+          updated_by?: string | null
+          zalo_name?: string | null
+          zalo_user_id?: string | null
+        }
+        Relationships: []
+      }
       product_images: {
         Row: {
           alt_text: string
@@ -419,11 +524,28 @@ export type Database = {
         }
         Returns: string
       }
+      miniapp_create_order: {
+        Args: {
+          p_customer: Json
+          p_items: Json
+          p_phone_verified?: boolean
+          p_zalo_name: string
+          p_zalo_user_id: string
+        }
+        Returns: Json
+      }
+      miniapp_list_orders: { Args: { p_zalo_user_id: string }; Returns: Json }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       app_role: "user" | "admin"
+      order_status:
+        | "pending"
+        | "confirmed"
+        | "shipping"
+        | "completed"
+        | "cancelled"
       product_status: "draft" | "published" | "hidden"
     }
     CompositeTypes: {
@@ -1101,6 +1223,13 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["user", "admin"],
+      order_status: [
+        "pending",
+        "confirmed",
+        "shipping",
+        "completed",
+        "cancelled",
+      ],
       product_status: ["draft", "published", "hidden"],
     },
   },
