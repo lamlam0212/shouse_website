@@ -41,11 +41,19 @@ function logZalo(step: string, code: string) {
   console.error(JSON.stringify({ fn: "miniapp-orders", step, zalo_error: code }));
 }
 
-async function fetchMe(accessToken: string, fields: string): Promise<ZaloResult<{ id: string; name: string }>> {
+/** appsecret_proof = HMAC-SHA256(access_token, app secret), dạng hex – SDK chính thức của Zalo gửi kèm header này. */
+async function appsecretProof(accessToken: string): Promise<string | null> {
+  if (!zaloSecret) return null;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(zaloSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(accessToken));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function fetchMe(accessToken: string, fields: string, proof: string | null): Promise<ZaloResult<{ id: string; name: string }>> {
   try {
-    const res = await fetch(`https://graph.zalo.me/v2.0/me?fields=${fields}`, {
-      headers: { access_token: accessToken },
-    });
+    const headers: Record<string, string> = { access_token: accessToken };
+    if (proof) headers.appsecret_proof = proof;
+    const res = await fetch(`https://graph.zalo.me/v2.0/me?fields=${fields}`, { headers });
     const me = (await res.json().catch(() => ({}))) as ZaloMe;
     if (res.ok && (!me.error || me.error === 0) && me.id) return { ok: true, value: { id: String(me.id), name: me.name ?? "" } };
     return { ok: false, code: `${me.error ?? res.status}${me.message ? ` ${me.message}` : ""}` };
@@ -59,21 +67,29 @@ async function fetchMe(accessToken: string, fields: string): Promise<ZaloResult<
  * đọc được "name", nên nếu lần đầu lỗi thì thử lại chỉ với "id".
  */
 async function verifyZaloUser(accessToken: string): Promise<ZaloResult<{ id: string; name: string }>> {
-  const first = await fetchMe(accessToken, "id,name");
-  if (first.ok) return first;
-  const second = await fetchMe(accessToken, "id");
-  if (second.ok) return second;
-  logZalo("verify", `${first.code} | ${second.code}`);
-  return second;
+  const proof = await appsecretProof(accessToken);
+  const attempts: Array<[string, string | null]> = proof
+    ? [["id,name", proof], ["id", proof], ["id,name", null]]
+    : [["id,name", null], ["id", null]];
+  const codes: string[] = [];
+  let last: ZaloResult<{ id: string; name: string }> = { ok: false, code: "unknown" };
+  for (const [fields, p] of attempts) {
+    last = await fetchMe(accessToken, fields, p);
+    if (last.ok) return last;
+    codes.push(`${fields}${p ? "+proof" : ""}: ${last.code}`);
+  }
+  logZalo("verify", codes.join(" | "));
+  return last;
 }
 
 /** Đổi token số điện thoại (dùng 1 lần, hết hạn sau 2 phút) thành số thật. */
 async function decodePhone(accessToken: string, phoneToken: string): Promise<ZaloResult<string>> {
   if (!zaloSecret) return { ok: false, code: "no_secret" };
   try {
-    const res = await fetch("https://graph.zalo.me/v2.0/me/info", {
-      headers: { access_token: accessToken, code: phoneToken, secret_key: zaloSecret },
-    });
+    const headers: Record<string, string> = { access_token: accessToken, code: phoneToken, secret_key: zaloSecret };
+    const proof = await appsecretProof(accessToken);
+    if (proof) headers.appsecret_proof = proof;
+    const res = await fetch("https://graph.zalo.me/v2.0/me/info", { headers });
     const body = (await res.json().catch(() => ({}))) as { data?: { number?: string }; error?: number; message?: string };
     const raw = body.data?.number?.replace(/\D/g, "") ?? "";
     if (!raw) {
