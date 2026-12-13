@@ -27,6 +27,13 @@ const fail = (message: string, status = 400) => json({ error: message }, status)
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const zaloSecret = Deno.env.get("ZALO_APP_SECRET_KEY") ?? "";
+// Zalo chỉ trả thông tin cá nhân cho IP tại Việt Nam (lỗi -501), nên gọi graph.zalo.me qua
+// trạm trung chuyển đặt trên VPS Việt Nam khi đã cấu hình. Để trống thì gọi thẳng graph.zalo.me.
+const zaloGraphBase = (Deno.env.get("ZALO_GRAPH_BASE") ?? "https://graph.zalo.me").replace(/\/+$/, "");
+const zaloProxyKey = Deno.env.get("ZALO_PROXY_KEY") ?? "";
+// Chỉ gửi khóa trạm khi thật sự đi qua trạm (không gửi khóa cho graph.zalo.me).
+const viaProxy = zaloGraphBase !== "https://graph.zalo.me" && Boolean(zaloProxyKey);
+const withProxyKey = (headers: Record<string, string>) => (viaProxy ? { ...headers, "x-proxy-key": zaloProxyKey } : headers);
 
 const admin = createClient(supabaseUrl, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -53,7 +60,7 @@ async function fetchMe(accessToken: string, fields: string, proof: string | null
   try {
     const headers: Record<string, string> = { access_token: accessToken };
     if (proof) headers.appsecret_proof = proof;
-    const res = await fetch(`https://graph.zalo.me/v2.0/me?fields=${fields}`, { headers });
+    const res = await fetch(`${zaloGraphBase}/v2.0/me?fields=${fields}`, { headers: withProxyKey(headers) });
     const me = (await res.json().catch(() => ({}))) as ZaloMe;
     if (res.ok && (!me.error || me.error === 0) && me.id) return { ok: true, value: { id: String(me.id), name: me.name ?? "" } };
     return { ok: false, code: `${me.error ?? res.status}${me.message ? ` ${me.message}` : ""}` };
@@ -79,7 +86,8 @@ async function verifyZaloUser(accessToken: string): Promise<ZaloResult<{ id: str
     codes.push(`${fields}${p ? "+proof" : ""}: ${last.code}`);
   }
   logZalo("verify", codes.join(" | "));
-  return last;
+  // Tạm thời (giai đoạn test): trả chi tiết để chẩn đoán. Chỉ chứa mã/thông báo lỗi của Zalo, không có token.
+  return { ok: false, code: `${last.code.split(" ")[0]} [${codes.join(" | ")}; region=${Deno.env.get("SB_REGION") ?? "?"}]` };
 }
 
 /** Đổi token số điện thoại (dùng 1 lần, hết hạn sau 2 phút) thành số thật. */
@@ -89,7 +97,7 @@ async function decodePhone(accessToken: string, phoneToken: string): Promise<Zal
     const headers: Record<string, string> = { access_token: accessToken, code: phoneToken, secret_key: zaloSecret };
     const proof = await appsecretProof(accessToken);
     if (proof) headers.appsecret_proof = proof;
-    const res = await fetch("https://graph.zalo.me/v2.0/me/info", { headers });
+    const res = await fetch(`${zaloGraphBase}/v2.0/me/info`, { headers: withProxyKey(headers) });
     const body = (await res.json().catch(() => ({}))) as { data?: { number?: string }; error?: number; message?: string };
     const raw = body.data?.number?.replace(/\D/g, "") ?? "";
     if (!raw) {
@@ -136,7 +144,7 @@ Deno.serve(async (req) => {
   if (!accessToken) return fail("Vui lòng mở S HOUSE trong ứng dụng Zalo.", 401);
 
   const verified = await verifyZaloUser(accessToken);
-  if (!verified.ok) return fail(`Phiên Zalo đã hết hạn (mã ${verified.code.split(" ")[0]}). Vui lòng đóng và mở lại mini app.`, 401);
+  if (!verified.ok) return fail(`Phiên Zalo đã hết hạn (mã ${verified.code}). Vui lòng đóng và mở lại mini app.`, 401);
   const user = verified.value;
 
   if (body.action === "list") {
