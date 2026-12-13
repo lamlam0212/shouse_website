@@ -37,3 +37,7 @@ site_url = "http://127.0.0.1:3000"
 additional_redirect_urls = ["http://localhost:3000"]
 jwt_expiry = 3600
 enable_signup = false
+
+[functions.miniapp-orders]
+# Mini app gọi bằng publishable key (không phải JWT); danh tính do function tự xác minh qua Zalo.
+verify_jwt = false
