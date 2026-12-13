@@ -60,7 +60,10 @@ async function fetchMe(accessToken: string, fields: string, proof: string | null
   try {
     const headers: Record<string, string> = { access_token: accessToken };
     if (proof) headers.appsecret_proof = proof;
-    const res = await fetch(`${zaloGraphBase}/v2.0/me?fields=${fields}`, { headers: withProxyKey(headers) });
+    // Gửi kèm access_token trên URL: trạm Caddy làm rơi header có dấu gạch dưới (access_token).
+    const qs = new URLSearchParams({ fields, access_token: accessToken });
+    if (proof) qs.set("appsecret_proof", proof);
+    const res = await fetch(`${zaloGraphBase}/v2.0/me?${qs}`, { headers: withProxyKey(headers) });
     const me = (await res.json().catch(() => ({}))) as ZaloMe;
     if (res.ok && (!me.error || me.error === 0) && me.id) return { ok: true, value: { id: String(me.id), name: me.name ?? "" } };
     return { ok: false, code: `${me.error ?? res.status}${me.message ? ` ${me.message}` : ""}` };
@@ -97,7 +100,10 @@ async function decodePhone(accessToken: string, phoneToken: string): Promise<Zal
     const headers: Record<string, string> = { access_token: accessToken, code: phoneToken, secret_key: zaloSecret };
     const proof = await appsecretProof(accessToken);
     if (proof) headers.appsecret_proof = proof;
-    const res = await fetch(`${zaloGraphBase}/v2.0/me/info`, { headers: withProxyKey(headers) });
+    // Như trên: gửi cả trên URL vì header có dấu gạch dưới (access_token, secret_key) bị trạm làm rơi.
+    const qs = new URLSearchParams({ access_token: accessToken, code: phoneToken, secret_key: zaloSecret });
+    if (proof) qs.set("appsecret_proof", proof);
+    const res = await fetch(`${zaloGraphBase}/v2.0/me/info?${qs}`, { headers: withProxyKey(headers) });
     const body = (await res.json().catch(() => ({}))) as { data?: { number?: string }; error?: number; message?: string };
     const raw = body.data?.number?.replace(/\D/g, "") ?? "";
     if (!raw) {
