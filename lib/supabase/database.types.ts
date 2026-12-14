@@ -103,6 +103,27 @@ export type Database = {
         }
         Relationships: []
       }
+      miniapp_consent_revocations: {
+        Row: {
+          event_at: string | null
+          id: string
+          order_codes: string[]
+          received_at: string
+        }
+        Insert: {
+          event_at?: string | null
+          id?: string
+          order_codes?: string[]
+          received_at?: string
+        }
+        Update: {
+          event_at?: string | null
+          id?: string
+          order_codes?: string[]
+          received_at?: string
+        }
+        Relationships: []
+      }
       order_items: {
         Row: {
           id: string
@@ -535,6 +556,10 @@ export type Database = {
         Returns: Json
       }
       miniapp_list_orders: { Args: { p_zalo_user_id: string }; Returns: Json }
+      miniapp_revoke_consent: {
+        Args: { p_event_at?: string; p_zalo_user_id: string }
+        Returns: number
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }
