@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { LoadingImage } from "@/components/loading-image";
 import { Check, Headphones, Home, MessageCircle, Phone, RefreshCw, ShieldCheck, X } from "lucide-react";
 import { RichDescription } from "@/components/rich-description";
 import { splitWarrantyContent } from "@/lib/format-about-content";
@@ -23,7 +23,7 @@ export function WarrantySection({ settings }: { settings: SiteSettings }) {
         <div className="warranty-intro">
           <div className={`warranty-media about-visual${settings.aboutImageUrl ? " has-image" : ""}`}>
             {settings.aboutImageUrl ? (
-              <Image
+              <LoadingImage
                 src={settings.aboutImageUrl}
                 alt="Hình ảnh sản phẩm S HOUSE trong khu vực chính sách bảo hành"
                 fill

@@ -29,8 +29,10 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "52mb" },
   },
   images: {
-    formats: ["image/avif", "image/webp"],
-    minimumCacheTTL: 60,
+    // WebP mã hóa nhanh hơn AVIF khoảng 50%, ảnh lần đầu hiện nhanh hơn.
+    formats: ["image/webp"],
+    // Giữ ảnh đã tối ưu 1 ngày; trước đây 60 giây khiến ảnh bị xử lý lại liên tục.
+    minimumCacheTTL: 86400,
     remotePatterns: getSupabaseImagePatterns(),
   },
 };

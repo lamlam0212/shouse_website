@@ -2,6 +2,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 
 const imageExtension = /\.(?:jpe?g|png|webp)$/i;
 const allowedRoots = new Set(["products", "categories", "site"]);
+const MEDIA_CACHE_SECONDS = 86400;
 
 export async function GET(
   _request: Request,
@@ -52,10 +53,14 @@ export async function GET(
     });
   }
 
+  // Mỗi file có tên ngẫu nhiên (UUID) và không bao giờ bị ghi đè, nên cho phép
+  // trình duyệt và CDN giữ ảnh đã xuất bản. Nếu không, mỗi lượt xem đều phải ký URL
+  // và tải lại ảnh gốc từ Supabase, khiến ảnh hiện rất chậm.
+  // Ảnh bị ẩn/xóa sẽ hết hạn khỏi cache sau tối đa 1 ngày.
   return new Response(upstream.body, {
     status: 200,
     headers: {
-      "Cache-Control": "private, no-store",
+      "Cache-Control": `public, max-age=${MEDIA_CACHE_SECONDS}, s-maxage=${MEDIA_CACHE_SECONDS}`,
       "Content-Type": contentType,
       "X-Content-Type-Options": "nosniff",
     },
