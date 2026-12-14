@@ -41,9 +41,9 @@ select results_eq(
   'Đơn của khách khác không bị ảnh hưởng'
 );
 
-select results_eq(
-  $$select order_codes from public.miniapp_consent_revocations order by received_at desc limit 1$$,
-  array[array['SH2612140001', 'SH2612140002']::text[]],
+select is(
+  (select order_codes from public.miniapp_consent_revocations order by received_at desc limit 1),
+  array['SH2612140001', 'SH2612140002']::text[],
   'Ghi nhận yêu cầu kèm mã đơn liên quan'
 );
 
