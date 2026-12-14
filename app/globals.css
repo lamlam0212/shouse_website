@@ -199,3 +199,7 @@ body:has(.admin-shell)>.site-header,body:has(.admin-shell)>.sample-notice,body:h
 .order-contact{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.order-contact .button svg{width:17px}
 .order-editor{display:grid;gap:16px;margin-top:16px}.order-editor label{display:grid;gap:6px}.order-editor label>span{font-size:.8rem;font-weight:750}.order-editor select,.order-editor textarea{width:100%;padding:10px 12px;font:inherit;font-size:.86rem;background:#fff;border:1px solid var(--border);border-radius:8px}.order-editor select{height:44px}.order-editor textarea{resize:vertical}.order-editor small{color:var(--muted);font-size:.72rem}.order-editor .button svg{width:17px}
 @media(max-width:1000px){.order-detail-grid{grid-template-columns:minmax(0,1fr)}.order-detail-side{position:static}.order-info>div{grid-template-columns:1fr;gap:3px}}
+/* Ô màu chờ ảnh: hiện phía sau ảnh trong lúc tải, tự tắt khi ảnh tải xong (components/loading-image.tsx). */
+@keyframes image-shimmer{from{background-position:150% 0}to{background-position:-50% 0}}
+img.image-loading,.gallery-thumbs button img.image-loading{background-color:#e8f0e3;background-image:linear-gradient(100deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.75) 50%,rgba(255,255,255,0) 70%);background-repeat:no-repeat;background-size:200% 100%;animation:image-shimmer 1.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){img.image-loading,.gallery-thumbs button img.image-loading{animation:none}}

@@ -11,6 +11,7 @@ Trang quản trị → Server Actions → requireAdmin → Supabase Auth + RLS
 ## Hiệu năng và vận hành lâu dài
 
 - Truy vấn công khai được cache theo nhóm `products`, `categories` và `site-settings`; Server Action xóa đúng nhóm cache sau khi cập nhật.
+- Ảnh công khai qua `/media/...` được trình duyệt/CDN giữ 1 ngày (tên file là UUID, không ghi đè); ảnh đã tối ưu bởi `next/image` cũng giữ 1 ngày. Ảnh bị ẩn hoặc xóa có thể còn trong cache tối đa 1 ngày.
 - Danh sách sản phẩm công khai và quản trị đều phân trang phía server.
 - Dashboard dùng truy vấn đếm thay vì tải toàn bộ sản phẩm.
 - Mỗi sản phẩm giữ tối đa 30 phiên bản; nhật ký quản trị giữ trong 730 ngày để dữ liệu không tăng vô hạn.
@@ -48,4 +49,4 @@ Trang quản trị → Server Actions → requireAdmin → Supabase Auth + RLS
 - Vai trò mới: tạo bảng quyền riêng thay vì thêm nhiều điều kiện rải rác.
 - Bán hàng: tách `product_variants`, `inventory`, `orders`, `order_items`; không nhồi vào `products`.
 - Nội dung nhiều trang: tạo `pages` và `content_sections` thay vì tiếp tục tăng cột trong `site_settings`.
-- Ảnh dung lượng lớn: tạo thumbnail/WebP bằng tác vụ nền hoặc dịch vụ xử lý ảnh.
+- Ảnh dung lượng lớn: ảnh mới đã được nén sang WebP (cạnh dài tối đa 2000px) trên trình duyệt quản trị trước khi tải lên (`lib/image-compression.ts`, logo không nén). Ảnh cũ được nén lại bằng `npm run images:compress` (`scripts/compress-existing-images.mjs`): mặc định chỉ chạy thử, `--apply` tải ảnh WebP mới lên đường dẫn mới và đổi database, giữ ảnh gốc; `--delete-old <log>` xóa ảnh gốc sau ít nhất 1 ngày, trừ ảnh mà lịch sử phiên bản sản phẩm còn dùng.

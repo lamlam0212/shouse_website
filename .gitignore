@@ -10,3 +10,5 @@ npm-debug.log*
 *.tsbuildinfo
 supabase/.branches/
 supabase/.temp/
+# Log của script nén ảnh cũ (scripts/compress-existing-images.mjs)
+nen-anh-*.json

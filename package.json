@@ -15,7 +15,8 @@
     "db:migrate": "supabase migration up && npm run types:db",
     "test:db": "supabase test db",
     "types:db": "node scripts/sync-supabase-types.mjs",
-    "types:db:check": "node scripts/sync-supabase-types.mjs --check"
+    "types:db:check": "node scripts/sync-supabase-types.mjs --check",
+    "images:compress": "node --env-file-if-exists=.env.local scripts/compress-existing-images.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.6",
