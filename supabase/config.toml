@@ -42,6 +42,10 @@ enable_signup = false
 # Mini app gọi bằng publishable key (không phải JWT); danh tính do function tự xác minh qua Zalo.
 verify_jwt = false
 
+[functions.miniapp-checkout]
+# Zalo Checkout SDK gọi Notify Url trực tiếp (không có JWT); function tự kiểm tra MAC bằng Private key.
+verify_jwt = false
+
 [functions.miniapp-webhook]
 # Zalo gọi trực tiếp (không có JWT); function tự xác minh chữ ký X-ZEvent-Signature.
 verify_jwt = false

@@ -19,12 +19,22 @@ export const orderSourceLabels: Record<string, string> = {
   manual: "Nhập tay",
 };
 
+export type CheckoutStatus = "awaiting" | "success" | "failed";
+
+/** Trạng thái giao dịch trên Checkout SDK của Zalo (đơn trước khi tích hợp thì không có). */
+export const checkoutStatusLabels: Record<CheckoutStatus, string> = {
+  awaiting: "Khách chưa xác nhận thanh toán trên Zalo",
+  success: "COD · đã xác nhận qua Zalo",
+  failed: "Khách chưa hoàn tất thanh toán trên Zalo",
+};
+
 export type OrderItem = { id: string; productId?: string; name: string; code: string; unitPrice: number; quantity: number; lineTotal: number };
 export type Order = {
   id: string;
   code: string;
   source: string;
   status: OrderStatus;
+  checkoutStatus?: CheckoutStatus;
   zaloName?: string;
   customerName: string;
   customerPhone: string;
@@ -42,13 +52,13 @@ export type OrderCounts = Record<OrderStatus | "all", number>;
 
 type RawItem = { id: string; product_id: string | null; product_name: string; product_code: string; unit_price: number | string; quantity: number; line_total: number | string | null };
 type RawOrder = {
-  id: string; code: string; source: string; status: OrderStatus; zalo_name: string | null;
+  id: string; code: string; source: string; status: OrderStatus; checkout_status: CheckoutStatus | null; zalo_name: string | null;
   customer_name: string; customer_phone: string; phone_verified: boolean; shipping_address: string;
   note: string; subtotal: number | string; admin_note: string; created_at: string; updated_at: string;
   order_items: RawItem[] | null;
 };
 
-const ORDER_SELECT = "id,code,source,status,zalo_name,customer_name,customer_phone,phone_verified,shipping_address,note,subtotal,admin_note,created_at,updated_at,order_items(id,product_id,product_name,product_code,unit_price,quantity,line_total)";
+const ORDER_SELECT = "id,code,source,status,checkout_status,zalo_name,customer_name,customer_phone,phone_verified,shipping_address,note,subtotal,admin_note,created_at,updated_at,order_items(id,product_id,product_name,product_code,unit_price,quantity,line_total)";
 
 function mapOrder(raw: RawOrder): Order {
   return {
@@ -56,6 +66,7 @@ function mapOrder(raw: RawOrder): Order {
     code: raw.code,
     source: raw.source,
     status: raw.status,
+    checkoutStatus: raw.checkout_status ?? undefined,
     zaloName: raw.zalo_name ?? undefined,
     customerName: raw.customer_name,
     customerPhone: raw.customer_phone,
