@@ -70,6 +70,13 @@ Deno.serve(async (req) => {
   }
   console.log(JSON.stringify({ fn: "miniapp-checkout", step: "notify", method: data.method, linked: Boolean(order) }));
 
+  // Đơn đã bị hủy (khách đóng màn hình thanh toán, mini app đã chốt thất bại) mà Notify tới muộn:
+  // từ chối để Zalo cũng đánh giao dịch này là thất bại, hai bên không lệch trạng thái.
+  if (order && (order as CheckoutOrder).checkoutStatus === "failed") {
+    console.log(JSON.stringify({ fn: "miniapp-checkout", step: "notify_rejected", code: (order as CheckoutOrder).code }));
+    return reply(-1, "order cancelled");
+  }
+
   // Báo thành công cho Zalo sau khi đã trả lời Notify (Zalo cần nhận returnCode 1 trước).
   if (order && (order as CheckoutOrder).checkoutStatus === "awaiting") {
     const settle = new Promise((r) => setTimeout(r, 1500)).then(() =>
