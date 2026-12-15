@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BadgeCheck, Search } from "lucide-react";
 import { formatPrice } from "@/lib/models";
-import { getAdminOrdersPage, getOrderCounts, ORDER_STATUSES, orderSourceLabels, orderStatusLabels, type OrderStatus } from "@/lib/repositories/orders";
+import { checkoutStatusLabels, getAdminOrdersPage, getOrderCounts, ORDER_STATUSES, orderSourceLabels, orderStatusLabels, type OrderStatus } from "@/lib/repositories/orders";
 
 type Params = { q?: string; status?: string; trang?: string };
 
@@ -50,7 +50,7 @@ export default async function AdminOrders({ searchParams }: { searchParams: Prom
               <td><strong>{order.customerName}</strong><small className="order-phone">{order.customerPhone}{order.phoneVerified && <BadgeCheck aria-label="Số điện thoại đã xác minh qua Zalo" />}</small></td>
               <td><strong>{order.items[0]?.name ?? "—"}{order.items[0] && <span className="order-muted"> ×{order.items[0].quantity}</span>}</strong><small>{order.items.length > 1 ? `+ ${order.items.length - 1} sản phẩm khác · ` : ""}{itemCount} món</small></td>
               <td><strong>{formatPrice(order.subtotal)}</strong></td>
-              <td><span className={`status order-${order.status}`}>{orderStatusLabels[order.status]}</span></td>
+              <td><span className={`status order-${order.status}`}>{orderStatusLabels[order.status]}</span>{order.checkoutStatus && order.checkoutStatus !== "success" && <small>{checkoutStatusLabels[order.checkoutStatus]}</small>}</td>
               <td><Link className="text-link" href={`/admin/don-hang/${order.id}`}>Chi tiết</Link></td>
             </tr>;
           })}

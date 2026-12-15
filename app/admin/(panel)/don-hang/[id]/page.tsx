@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, BadgeCheck, MapPin, MessageCircle, Phone, StickyNote, User } from "lucide-react";
 import { OrderEditor } from "@/components/admin/order-editor";
 import { formatPrice } from "@/lib/models";
-import { getAdminOrder, orderSourceLabels, orderStatusLabels } from "@/lib/repositories/orders";
+import { checkoutStatusLabels, getAdminOrder, orderSourceLabels, orderStatusLabels } from "@/lib/repositories/orders";
 
 const dateFormat = new Intl.DateTimeFormat("vi-VN", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh" });
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -18,7 +18,7 @@ export default async function AdminOrderDetail({ params }: { params: Promise<{ i
   return <div className="admin-page">
     <Link href="/admin/don-hang" className="text-link order-back"><ArrowLeft /> Tất cả đơn hàng</Link>
     <div className="admin-page-head">
-      <div><span>{orderSourceLabels[order.source] ?? order.source}</span><h1>Đơn {order.code}</h1><p>Đặt {dateFormat.format(new Date(order.createdAt))}</p></div>
+      <div><span>{orderSourceLabels[order.source] ?? order.source}</span><h1>Đơn {order.code}</h1><p>Đặt {dateFormat.format(new Date(order.createdAt))}{order.checkoutStatus && ` · ${checkoutStatusLabels[order.checkoutStatus]}`}</p></div>
       <span className={`status order-${order.status} order-status-lg`}>{orderStatusLabels[order.status]}</span>
     </div>
 

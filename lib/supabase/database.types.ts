@@ -103,6 +103,24 @@ export type Database = {
         }
         Relationships: []
       }
+      miniapp_checkout_notifications: {
+        Row: {
+          method: string
+          received_at: string
+          zalo_order_id: string
+        }
+        Insert: {
+          method: string
+          received_at?: string
+          zalo_order_id: string
+        }
+        Update: {
+          method?: string
+          received_at?: string
+          zalo_order_id?: string
+        }
+        Relationships: []
+      }
       miniapp_consent_revocations: {
         Row: {
           event_at: string | null
@@ -175,6 +193,9 @@ export type Database = {
       orders: {
         Row: {
           admin_note: string
+          checkout_method: string | null
+          checkout_status: string | null
+          checkout_updated_at: string | null
           code: string
           created_at: string
           customer_name: string
@@ -188,11 +209,15 @@ export type Database = {
           subtotal: number
           updated_at: string
           updated_by: string | null
+          zalo_checkout_order_id: string | null
           zalo_name: string | null
           zalo_user_id: string | null
         }
         Insert: {
           admin_note?: string
+          checkout_method?: string | null
+          checkout_status?: string | null
+          checkout_updated_at?: string | null
           code: string
           created_at?: string
           customer_name: string
@@ -206,11 +231,15 @@ export type Database = {
           subtotal: number
           updated_at?: string
           updated_by?: string | null
+          zalo_checkout_order_id?: string | null
           zalo_name?: string | null
           zalo_user_id?: string | null
         }
         Update: {
           admin_note?: string
+          checkout_method?: string | null
+          checkout_status?: string | null
+          checkout_updated_at?: string | null
           code?: string
           created_at?: string
           customer_name?: string
@@ -224,6 +253,7 @@ export type Database = {
           subtotal?: number
           updated_at?: string
           updated_by?: string | null
+          zalo_checkout_order_id?: string | null
           zalo_name?: string | null
           zalo_user_id?: string | null
         }
@@ -543,6 +573,22 @@ export type Database = {
           p_specs: Json
           p_status: string
         }
+        Returns: string
+      }
+      miniapp_checkout_attach: {
+        Args: {
+          p_code: string
+          p_zalo_order_id?: string
+          p_zalo_user_id: string
+        }
+        Returns: Json
+      }
+      miniapp_checkout_record_notify: {
+        Args: { p_method: string; p_zalo_order_id: string }
+        Returns: Json
+      }
+      miniapp_checkout_set_result: {
+        Args: { p_method?: string; p_order_id: string; p_result: string }
         Returns: string
       }
       miniapp_create_order: {

@@ -6,9 +6,14 @@
 //   Thiếu secret này thì function từ chối tạo đơn.
 // - Giá và tổng tiền do hàm database miniapp_create_order tự tính từ bảng products.
 //
-// Secret cần đặt: supabase secrets set ZALO_APP_SECRET_KEY=...
+// - Thanh toán đi qua Checkout SDK của Zalo (bắt buộc với mini app có mua bán): "create" trả về tham số
+//   + MAC cho CheckoutSDK.createOrder; "checkout" gắn mã giao dịch Zalo vào đơn và chốt kết quả
+//   (thành công khi Zalo đã gửi Notify, thất bại khi khách thoát mà chưa xác nhận).
+//
+// Secret cần đặt: supabase secrets set ZALO_APP_SECRET_KEY=...  ZALO_CHECKOUT_PRIVATE_KEY=...
 // Deploy: supabase functions deploy miniapp-orders --no-verify-jwt
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { buildCheckoutParams, checkoutPrivateKey, type CheckoutOrder, settleCheckout } from "../_shared/zalo-checkout.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -172,8 +177,8 @@ Deno.serve(async (req) => {
     if (address.length < 10) return fail("Vui lòng nhập địa chỉ nhận hàng chi tiết hơn.");
 
     // Bắt buộc: SĐT luôn lấy từ Zalo (khách đã bấm "Cho phép"), không nhận số do client gõ.
-    if (!zaloSecret) {
-      console.error(JSON.stringify({ fn: "miniapp-orders", error: "ZALO_APP_SECRET_KEY chưa được cấu hình" }));
+    if (!zaloSecret || !checkoutPrivateKey) {
+      console.error(JSON.stringify({ fn: "miniapp-orders", error: "ZALO_APP_SECRET_KEY hoặc ZALO_CHECKOUT_PRIVATE_KEY chưa được cấu hình" }));
       return fail("Hệ thống đặt hàng đang bảo trì. Vui lòng nhắn shop qua Zalo để đặt hàng.", 503);
     }
     const phoneToken = str(body.phoneToken, 2048);
@@ -207,8 +212,35 @@ Deno.serve(async (req) => {
       console.error(JSON.stringify({ fn: "miniapp-orders", action: "create", error: error.message }));
       return fail(mapDbError(error.message));
     }
-    console.log(JSON.stringify({ fn: "miniapp-orders", action: "create", code: (data as { code: string }).code }));
-    return json({ order: data });
+    const order = data as { code: string; total: number | string };
+    console.log(JSON.stringify({ fn: "miniapp-orders", action: "create", code: order.code }));
+    const checkout = await buildCheckoutParams({ code: order.code, total: Number(order.total) });
+    return json({ order, checkout });
+  }
+
+  // Sau khi khách đi qua màn hình thanh toán của Zalo: gắn mã giao dịch và chốt kết quả.
+  // abandon = true khi Zalo báo khách thoát/giao dịch thất bại: đơn chưa có Notify sẽ bị hủy.
+  if (body.action === "checkout") {
+    const code = str(body.code, 20);
+    if (!/^SH[0-9]{10}$/.test(code)) return fail("Mã đơn không hợp lệ.");
+    const zaloOrderId = str(body.zaloOrderId, 64) || null;
+    const { data, error } = await admin.rpc("miniapp_checkout_attach", {
+      p_zalo_user_id: user.id,
+      p_code: code,
+      p_zalo_order_id: zaloOrderId,
+    });
+    if (error) {
+      console.error(JSON.stringify({ fn: "miniapp-orders", action: "checkout", code, error: error.message }));
+      if (error.message.includes("ORDER_NOT_FOUND")) return fail("Không tìm thấy đơn hàng.", 404);
+      return fail("Không thể cập nhật thanh toán. Vui lòng thử lại.");
+    }
+    const order = data as CheckoutOrder;
+    let checkoutStatus = order.checkoutStatus;
+    if (checkoutStatus === "awaiting") {
+      if (order.notifiedMethod) checkoutStatus = await settleCheckout(admin, "miniapp-orders", order, "success");
+      else if (body.abandon === true) checkoutStatus = await settleCheckout(admin, "miniapp-orders", order, "failed");
+    }
+    return json({ code: order.code, checkoutStatus });
   }
 
   return fail("Thao tác không hợp lệ.");
